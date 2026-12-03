@@ -7,10 +7,10 @@ should localize to superior-temporal (auditory) cortex, the visual one to occipi
 cortex. We report, per method, the Desikan-Killiany label of the peak source -- the
 real-data analogue of the simulation's `true_idx`.
 
-Outputs (./figs/real, ./results/real):
+Outputs (./figs/real, ./results/real; real_contralateral.png/.pdf is also written):
   real_source_maps.png   glass-brain source maps per method (top + side views)
   real_block_topomaps.png BTD block scalp signatures
-  real_block_timecourses.png BTD block temporal signatures over the epoch
+  real_block_timecourses.png/.pdf BTD block temporal signatures over the epoch
   peak_labels.csv        peak-source anatomical label + coords per method
 
 Run:  python3 run_real.py [--condition auditory/left] [--spacing oct5]
@@ -32,6 +32,7 @@ from experiments.run_pipeline import all_methods, METHOD_ORDER, COLORS, _glass_s
 from core.btd_inverse import LeadfieldBTD
 from core import baselines as bl
 from core import metrics as mt
+from core.figio import save_figure
 
 FIGS = os.path.join(FIG_DIR, "real")
 RES = os.path.join(RESULTS_DIR, "real")
@@ -73,7 +74,7 @@ def fig_source_maps(pos, maps, meta):
     axes[0, 0].set_ylabel("top view", fontsize=10)
     axes[1, 0].set_ylabel("side view", fontsize=10)
     fig.colorbar(sc, ax=axes, fraction=0.012, pad=0.01, label="normalised power")
-    fig.suptitle(f"Real evoked EEG — {meta['condition']}  "
+    fig.suptitle(f"Real evoked EEG - {meta['condition']}  "
                  f"({meta['n_trials']} trials);  expect {meta['expected']}",
                  fontsize=12)
     fig.savefig(f"{FIGS}/real_source_maps.png", dpi=150, bbox_inches="tight")
@@ -102,23 +103,25 @@ def fig_block_topomaps(mdl, info):
 
 
 def fig_block_timecourses(mdl, meta):
+    """Drawn at its print size: 4.25 inch wide (0.85 of the 5.0 inch text width), all lettering 6.5 pt."""
     t = meta["times"]
     tcs = mdl.block_time_courses()
     n = len(tcs)
     if n == 0:
         return
-    fig, ax = plt.subplots(figsize=(7, 3.4))
+    fs = 6.5
+    fig, ax = plt.subplots(figsize=(4.25, 2.063))
     for b, tc in enumerate(tcs):
         s = tc / (np.abs(tc).max() + 1e-12)
-        ax.plot(t * 1000, s, lw=1.6, label=f"block {b+1}")
-    ax.axvline(0, color="k", lw=0.8, ls=":")
+        ax.plot(t * 1000, s, lw=1.0, label=f"block {b+1}")
+    ax.axvline(0, color="k", lw=0.6, ls=":")
     ax.axvspan(80, 120, color="0.85", zorder=0,
                label="~N1/P1 window")
-    ax.set_xlabel("time (ms)"); ax.set_ylabel("normalised amplitude")
-    ax.set_title(f"BTD block temporal signatures — {meta['condition']}", fontsize=11)
-    ax.legend(fontsize=8)
-    fig.tight_layout()
-    fig.savefig(f"{FIGS}/real_block_timecourses.png", dpi=150)
+    ax.set_xlabel("time (ms)", fontsize=fs); ax.set_ylabel("normalised amplitude", fontsize=fs)
+    ax.tick_params(labelsize=fs)
+    ax.legend(fontsize=fs)
+    fig.tight_layout(pad=0.4)
+    save_figure(fig, f"{FIGS}/real_block_timecourses.png", dpi=300)
     plt.close(fig)
 
 
@@ -140,7 +143,7 @@ def fig_contralateral(spacing="oct5", group_trials=6):
         empty = np.array([], int)
         _glass_scatter(axes[0, col], pos, pmap, empty,
                        f"{cond}\npeak: {hemi} {lab.replace('-' + hemi, '')}"
-                       f" [{'contra ✓' if ok else 'miss'}]", view="top")
+                       f" [{'contra ok' if ok else 'miss'}]", view="top")
         sc = _glass_scatter(axes[1, col], pos, pmap, empty, "", view="side")
         for ax, comp in ((axes[0, col], 1), (axes[1, col], 2)):
             ax.scatter(pos[i, 0], pos[i, comp], marker="+", s=130,
@@ -148,16 +151,14 @@ def fig_contralateral(spacing="oct5", group_trials=6):
     axes[0, 0].set_ylabel("top view", fontsize=10)
     axes[1, 0].set_ylabel("side view", fontsize=10)
     fig.colorbar(sc, ax=axes, fraction=0.02, pad=0.02, label="normalised power")
-    fig.suptitle("Real EEG retinotopic check — visual-field hemisphere flip "
-                 "(BTD-B)", fontsize=12)
-    fig.savefig(f"{FIGS}/real_contralateral.png", dpi=150, bbox_inches="tight")
+    save_figure(fig, f"{FIGS}/real_contralateral.png", dpi=150, bbox_inches="tight")
     plt.close(fig)
     print("   real_contralateral")
 
 
 def main(condition="auditory/left", spacing="oct5", max_trials=None,
          group_trials=6):
-    print(f">> loading real sample EEG tensor — {condition} "
+    print(f">> loading real sample EEG tensor - {condition} "
           f"(sub-average groups of {group_trials}) ...")
     M, L, pos, ch, info, meta = load_sample_eeg_tensor(
         condition=condition, spacing=spacing, max_trials=max_trials,

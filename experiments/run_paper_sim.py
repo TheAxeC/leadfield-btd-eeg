@@ -14,6 +14,9 @@ Sparse eLORETA study), invert with every method, and report -- averaged over see
 All methods are scored identically; no method-specific readout is used. Champagne is the
 sparse-Bayesian focal competitor. Output -> results/metrics_paper_sim.csv (+ bem variant
 with --forward bem).
+The incoherent-pink runs also write results/paper_sim_blocks.npz (per seed: true source indices and
+time courses, and each BTD-B block's source factor G, temporal factor B and trial loading c); the
+graphical abstract picks its example block from it.
 
 Run:  python3 run_paper_sim.py [--forward sphere|bem] [--seeds 8]
 """
@@ -79,11 +82,16 @@ def main(forward="sphere", n_seeds=8):
     print(hdr)
     for nt, label in NOISE:
         agg = {m: {"c": [], "d": [], "e": []} for m in TC_METHODS}
+        kept = []                               # per-seed blocks of the incoherent-pink runs
         for s in range(n_seeds):
             M, ti, _, sim = simulate_brainnoise(L, pos, noise_type=nt, seed=s)
             base_tc = sim["base_tc"]
             mdl = LeadfieldBTD(L, n_blocks=3, block_rank=2, sparsity=0.15, pos=pos).fit(M)
             tcs = _timecourses(L, M, mdl)
+            if nt == "pink":
+                kept.append(dict(true_idx=ti, base_tc=base_tc, t=sim["t"],
+                                 G=[b["G"] for b in mdl.blocks_], B=[b["B"] for b in mdl.blocks_],
+                                 c=[b["c"] for b in mdl.blocks_]))
             pmaps = {
                 "BTD-B": mdl.source_power(),
                 "LCMV": bl.lcmv_power_map(L, M),
@@ -94,6 +102,12 @@ def main(forward="sphere", n_seeds=8):
                 agg[m]["c"].append(mt.signal_correlation(S, ti, base_tc))
                 agg[m]["d"].append(mt.spatial_dispersion(pm, ti, pos))
                 agg[m]["e"].append(mt.dipole_localization_error(pm, ti, pos))
+        if nt == "pink":
+            np.savez(os.path.join(out, "paper_sim_blocks.npz"), pos=pos, t=kept[0]["t"],
+                     true_idx=np.array([k["true_idx"] for k in kept]),
+                     base_tc=np.array([k["base_tc"] for k in kept]),
+                     G=np.array([k["G"] for k in kept]), B=np.array([k["B"] for k in kept]),
+                     c=np.array([k["c"] for k in kept]))
         for m in TC_METHODS:
             c, d, e = (np.nanmean(agg[m][k]) for k in ("c", "d", "e"))
             cs, ds, es = (np.nanstd(agg[m][k]) for k in ("c", "d", "e"))

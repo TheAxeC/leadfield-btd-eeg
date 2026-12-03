@@ -19,6 +19,7 @@ run unchanged.
 
 import os
 import numpy as np
+from core.paths import MNE_DATA_DIR  # noqa: F401  (sets MNE_DATA before mne downloads anything)
 
 # event_id -> (label, expected cortex) for the sample paradigm
 CONDITIONS = {

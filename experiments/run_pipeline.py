@@ -5,10 +5,11 @@ with known ground truth.
 
 Outputs (written to ./figs and ./results):
   fig1_leadfield_setup.png     electrode + source geometry, example trial
-  fig2_source_maps.png         reconstructed source maps per method (glass-brain views)
+  fig2_source_maps.png/.pdf    reconstructed source maps per method (glass-brain views)
   fig3_timecourses.png         recovered vs ground-truth source time courses
   fig4_snr_sweep.png           localization error / sparsity vs SNR (mean +/- sd over seeds)
   fig5_correlated.png          uncorrelated vs correlated sources (the LCMV-failure regime)
+  fig8_maps_correlated.png/.pdf source maps, uncorrelated vs correlated sources
   fig6_block_topomaps.png      BTD block spatial signatures as scalp topographies
   metrics_main.csv             metrics table at the reference SNR
 
@@ -31,6 +32,7 @@ from core.simulate import simulate
 from core.btd_inverse import LeadfieldBTD
 from core import baselines as bl
 from core import metrics as mt
+from core.figio import save_figure
 
 FIGS = FIG_DIR
 RES = RESULTS_DIR
@@ -71,22 +73,25 @@ def all_methods(L, M, pos=None, n_blocks=3, block_rank=2, sparsity=0.15):
 
 
 # --------------------------------------------------------------------------- figures
-def _glass_scatter(ax, pos, pmap, true_idx, title, view="top"):
+def _glass_scatter(ax, pos, pmap, true_idx, title, view="top", scale=1.0, fs=10):
+    """Glass-brain scatter of one source map. `scale` shrinks marker sizes and `fs` sets the lettering,
+    for panels drawn smaller than the 3 inch default."""
     p = mt.normalize(pmap)
     if view == "top":
         x, y = pos[:, 0], pos[:, 1]
-        ax.set_xlabel("x (mm)"); ax.set_ylabel("y (mm)")
+        ax.set_xlabel("x (mm)", fontsize=fs); ax.set_ylabel("y (mm)", fontsize=fs)
     else:
         x, y = pos[:, 0], pos[:, 2]
-        ax.set_xlabel("x (mm)"); ax.set_ylabel("z (mm)")
-    ax.scatter(x, y, c="0.85", s=6, linewidths=0)
+        ax.set_xlabel("x (mm)", fontsize=fs); ax.set_ylabel("z (mm)", fontsize=fs)
+    k = scale ** 2
+    ax.scatter(x, y, c="0.85", s=6 * k, linewidths=0)
     order = np.argsort(p)
-    sc = ax.scatter(x[order], y[order], c=p[order], s=18 + 60 * p[order],
+    sc = ax.scatter(x[order], y[order], c=p[order], s=(18 + 60 * p[order]) * k,
                     cmap="hot_r", vmin=0, vmax=1, linewidths=0)
     ax.scatter(pos[true_idx, 0],
                pos[true_idx, 1] if view == "top" else pos[true_idx, 2],
-               marker="x", s=130, c="blue", linewidths=2.2, label="true source")
-    ax.set_title(title, fontsize=10)
+               marker="x", s=130 * k, c="blue", linewidths=2.2 * scale, label="true source")
+    ax.set_title(title, fontsize=fs)
     ax.set_aspect("equal"); ax.set_xticks([]); ax.set_yticks([])
     return sc
 
@@ -116,17 +121,29 @@ def fig_setup(L, pos, ch, sim, M):
     plt.close(fig)
 
 
+# Figures 1 and 2 of the manuscript are drawn at their print size: 5.0 inch wide (the 360 pt text width of the
+# elsarticle preprint 11 pt class, 127 mm), all lettering 6.5 pt.
+PRINT_W, PRINT_H, PRINT_FS, PRINT_SCALE = 5.0, 1.68, 6.5, 0.32
+
+
+def _print_colorbar(fig, sc, label):
+    cax = fig.add_axes([0.9, 0.16, 0.012, 0.70])
+    cb = fig.colorbar(sc, cax=cax)
+    cb.set_label(label, fontsize=PRINT_FS)
+    cb.ax.tick_params(labelsize=PRINT_FS, length=2, width=0.5, pad=1.5)
+
+
 def fig_maps(pos, maps, true_idx):
     n = len(METHOD_ORDER)
-    fig, axes = plt.subplots(2, n, figsize=(3.0 * n, 6.2))
+    fig, axes = plt.subplots(2, n, figsize=(PRINT_W, PRINT_H))
+    fig.subplots_adjust(left=0.05, right=0.875, bottom=0.085, top=0.92, wspace=0.66, hspace=0.34)
     for j, name in enumerate(METHOD_ORDER):
-        _glass_scatter(axes[0, j], pos, maps[name], true_idx, name, view="top")
-        sc = _glass_scatter(axes[1, j], pos, maps[name], true_idx, "", view="side")
-    axes[0, 0].set_ylabel("top view", fontsize=10)
-    axes[1, 0].set_ylabel("side view", fontsize=10)
-    fig.colorbar(sc, ax=axes, fraction=0.012, pad=0.01, label="normalised power")
-    fig.suptitle("Reconstructed source maps  (blue x = true source)", fontsize=12)
-    fig.savefig(f"{FIGS}/fig2_source_maps.png", dpi=150, bbox_inches="tight")
+        _glass_scatter(axes[0, j], pos, maps[name], true_idx, name, view="top", scale=PRINT_SCALE, fs=PRINT_FS)
+        sc = _glass_scatter(axes[1, j], pos, maps[name], true_idx, "", view="side", scale=PRINT_SCALE, fs=PRINT_FS)
+    axes[0, 0].set_ylabel("top view", fontsize=PRINT_FS)
+    axes[1, 0].set_ylabel("side view", fontsize=PRINT_FS)
+    _print_colorbar(fig, sc, "normalised power")
+    save_figure(fig, f"{FIGS}/fig2_source_maps.png", dpi=300)
     plt.close(fig)
 
 
@@ -172,8 +189,8 @@ def fig_snr_sweep(L, pos, snrs, seeds):
                 s = mt.summarize(name, p, true_idx, pos)
                 for k in metric_keys:
                     store[name][k][si, sj] = s[k]
-    titles = {"dle": "Dipole localization error (mm)  ↓",
-              "auc": "Detection AUC  ↑", "sparsity": "Sparsity (active fraction)  ↓"}
+    titles = {"dle": r"Dipole localization error (mm)  $\downarrow$",
+              "auc": r"Detection AUC  $\uparrow$", "sparsity": r"Sparsity (active fraction)  $\downarrow$"}
     fig, axes = plt.subplots(1, 3, figsize=(13.5, 4))
     for ax, k in zip(axes, metric_keys):
         for name in METHOD_ORDER:
@@ -184,7 +201,7 @@ def fig_snr_sweep(L, pos, snrs, seeds):
         ax.set_title(titles[k], fontsize=10); ax.set_xlabel("sensor SNR (dB)")
         ax.grid(alpha=0.3)
     axes[0].legend(fontsize=8)
-    fig.suptitle(f"Performance vs SNR (mean ± sd over {len(seeds)} simulations)",
+    fig.suptitle(f"Performance vs SNR (mean $\\pm$ sd over {len(seeds)} simulations)",
                  fontsize=12)
     fig.tight_layout(); fig.savefig(f"{FIGS}/fig4_snr_sweep.png", dpi=150)
     plt.close(fig)
@@ -204,8 +221,8 @@ def fig_correlated(L, pos, seeds, snr=0.0):
                 for k in keys:
                     data[cond][name][k].append(s[k])
     fig, axes = plt.subplots(1, 3, figsize=(13.5, 4))
-    titles = {"dle": "DLE (mm) ↓", "dispersion": "Spatial dispersion (mm) ↓",
-              "auc": "Detection AUC ↑"}
+    titles = {"dle": r"DLE (mm) $\downarrow$", "dispersion": r"Spatial dispersion (mm) $\downarrow$",
+              "auc": r"Detection AUC $\uparrow$"}
     x = np.arange(len(METHOD_ORDER)); w = 0.38
     for ax, k in zip(axes, keys):
         for off, cond, hatch in [(-w/2, "uncorrelated", ""), (w/2, "correlated", "//")]:
@@ -246,20 +263,18 @@ def fig_maps_corr(L, pos, seed=1, snr=0.0):
     time course. Every method (BTD-B included) is shown with its native per-source energy
     map -- no method-specific readout -- so the panels are directly comparable.
     """
-    fig, axes = plt.subplots(2, len(METHOD_ORDER),
-                             figsize=(3.0 * len(METHOD_ORDER), 6.4))
+    fig, axes = plt.subplots(2, len(METHOD_ORDER), figsize=(PRINT_W, PRINT_H))
+    fig.subplots_adjust(left=0.10, right=0.875, bottom=0.085, top=0.92, wspace=0.66, hspace=0.34)
     for row, (corr, label) in enumerate([(False, "uncorrelated"),
                                          (True, "correlated")]):
         M, true_idx, _, _ = simulate(L, pos, snr_db=snr, correlated=corr, seed=seed)
         maps, mdl = all_methods(L, M, pos)
         for j, name in enumerate(METHOD_ORDER):
             sc = _glass_scatter(axes[row, j], pos, maps[name], true_idx,
-                                name if row == 0 else "", view="top")
-        axes[row, 0].set_ylabel(f"{label}\nsources", fontsize=10)
-    fig.colorbar(sc, ax=axes, fraction=0.012, pad=0.01, label="normalised map")
-    fig.suptitle("Source maps, same generators, uncorrelated vs correlated "
-                 "(blue x = true source)", fontsize=12)
-    fig.savefig(f"{FIGS}/fig8_maps_correlated.png", dpi=150, bbox_inches="tight")
+                                name if row == 0 else "", view="top", scale=PRINT_SCALE, fs=PRINT_FS)
+        axes[row, 0].set_ylabel(f"{label}\nsources", fontsize=PRINT_FS)
+    _print_colorbar(fig, sc, "normalised map")
+    save_figure(fig, f"{FIGS}/fig8_maps_correlated.png", dpi=300)
     plt.close(fig)
 
 
@@ -361,7 +376,7 @@ def main(forward="sphere", spacing="oct5"):
             for k in metric_keys:
                 acc[name][k].append(s[k])
     hdr = ["method"] + [f"{k}_{stat}" for k in metric_keys for stat in ("mean", "sd")]
-    print("\n   reference table (mean ± sd over %d seeds):" % len(seeds))
+    print("\n   reference table (mean +/- sd over %d seeds):" % len(seeds))
     print("   " + " ".join(f"{k:>12s}" for k in ["method"] + metric_keys))
     with open(f"{RES}/metrics_main.csv", "w") as fh:
         fh.write(",".join(hdr) + "\n")
@@ -369,8 +384,8 @@ def main(forward="sphere", spacing="oct5"):
             means = {k: np.nanmean(acc[name][k]) for k in metric_keys}
             sds = {k: np.nanstd(acc[name][k]) for k in metric_keys}
             print("   " + f"{name:>12s} " +
-                  " ".join(f"{means[k]:>5.1f}±{sds[k]:<4.1f}" if k != "auc"
-                           else f"{means[k]:>5.2f}±{sds[k]:<4.2f}" for k in metric_keys))
+                  " ".join(f"{means[k]:>5.1f}+/-{sds[k]:<4.1f}" if k != "auc"
+                           else f"{means[k]:>5.2f}+/-{sds[k]:<4.2f}" for k in metric_keys))
             fh.write(name + "," + ",".join(f"{means[k]},{sds[k]}"
                                            for k in metric_keys) + "\n")
 

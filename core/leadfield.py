@@ -13,6 +13,7 @@ swap `build_leadfield` for a loader of those head models -- everything downstrea
 """
 
 import numpy as np
+from core.paths import MNE_DATA_DIR  # noqa: F401  (sets MNE_DATA before mne downloads anything)
 
 
 def build_leadfield(montage="biosemi64", grid_mm=16.0, mindist_mm=12.0, verbose=False):

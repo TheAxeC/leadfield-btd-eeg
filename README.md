@@ -41,11 +41,13 @@ The spatial factor is constrained to `L Gr`, so each block's spatial signature I
 | `core/baselines.py`     | MNE / sLORETA / eLORETA / LCMV / Champagne / CP+eLORETA (numpy) |
 | `core/metrics.py`       | DLE, peak error, detection AUC, spatial dispersion, sparsity, fair top-K recovery, signal correlation |
 | `core/paths.py`         | path anchors (`RESULTS_DIR`/`FIG_DIR` -> `results/`, `DATA_DIR` -> `data/`) |
-| `experiments/run_pipeline.py`      | simulation orchestration -> `metrics_main.csv`, `metrics_correlated.csv`, `metrics_recovery.csv`, figures |
-| `experiments/run_paper_sim.py`     | realistic-noise fidelity/focality table -> `metrics_paper_sim.csv`, `stats_paper_sim.csv` |
+| `core/figio.py`         | figure writers: PNG plus a vector PDF with embedded fonts (`save_figure`), RGB TIFF (`save_tiff`) |
+| `experiments/run_pipeline.py`      | simulation orchestration -> `metrics_main.csv`, `metrics_correlated.csv`, `metrics_recovery.csv`, figures (`fig2_source_maps` and `fig8_maps_correlated` drawn at the manuscript's print width, also as vector PDF) |
+| `experiments/run_paper_sim.py`     | realistic-noise fidelity/focality table -> `metrics_paper_sim.csv`, `stats_paper_sim.csv`, `paper_sim_blocks.npz` (the incoherent-pink BTD-B blocks per seed) |
 | `experiments/run_nonphaselocked.py`| phase-locked-only boundary test -> `metrics_nonphaselocked.csv` |
 | `experiments/run_nyhead.py`        | New York head depth/proximity focality comparison (prints) |
-| `experiments/run_real.py`          | real-data orchestration (retinotopic contralateral check) -> `results/real/` |
+| `experiments/run_real.py`          | real-data orchestration (retinotopic contralateral check) -> `results/real/`, figures in `results/figs/real/` (`real_contralateral` and `real_block_timecourses` also as vector PDF) |
+| `experiments/graphical_abstract.py`| journal graphical abstract from `results/paper_sim_blocks.npz`, `metrics_paper_sim.csv` and `stats_paper_sim.csv` -> `Graphical_Abstract_Faes.tif` (RGB, 600 dpi) and `.pdf` in `$BTD_FIGURES_DIR` (default `../admin/submission/figures/`) |
 
 This is a Python package: run drivers as modules from this directory. Outputs are anchored by `core/paths.py` to `results/` (+ `results/figs/`, `results/bem/`, `results/real/`); the committed input is `data/ny_leadfield.npz`.
 
@@ -63,8 +65,9 @@ python -m experiments.run_paper_sim --forward sphere --seeds 8   # the headline 
 python -m experiments.run_nonphaselocked --seeds 8      # the phase-locked-only limit (0.16 vs 0.85)
 python -m experiments.run_nyhead                        # New York head setup-dependence (from the committed .npz)
 python -m experiments.run_real                          # real MNE sample EEG: retinotopic contralateral check
+python -m experiments.graphical_abstract              # graphical abstract (needs the sphere run_paper_sim outputs)
 ```
-External data: the BEM/real-data paths download the open fsaverage (~0.4 GB) and sample (~1.6 GB) datasets via MNE, cached under `~/mne_data` (not in this repo). The New York head raw model (~711 MB) is NOT shipped; `nyhead.py` uses the committed extracted `data/ny_leadfield.npz` (2.7 MB), so `run_nyhead` runs out of the box.
+External data: the BEM/real-data paths download the open fsaverage (~0.4 GB) and sample (~1.6 GB) datasets via MNE, cached under `~/data/mne` (not in this repo). The New York head raw model (~711 MB) is NOT shipped; `nyhead.py` uses the committed extracted `data/ny_leadfield.npz` (2.7 MB), so `run_nyhead` runs out of the box.
 
 ## Results (realistic brain-noise model, sphere, 64 ch, 8 seeds, Lr=2)
 

@@ -9,13 +9,13 @@ downsampled cortex, plus source positions (mm) and electrode info, matching the 
 pipeline interface (L, pos, ch_pos).
 """
 import os
-from core.paths import ROOT, DATA_DIR, RESULTS_DIR, FIG_DIR
+from core.paths import ROOT, DATA_DIR, RESULTS_DIR, FIG_DIR, NY_DIR
 import numpy as np
 
-NY_PATH = os.path.expanduser("~/mne_data/nyhead/sa_nyhead.mat")   # 711 MB raw model
+NY_PATH = os.path.join(NY_DIR, "sa_nyhead.mat")   # 678 MB raw model, not shipped
 # Cached derived lead field travels with the repo; the raw .mat does not need to.
 NY_LF_LOCAL = os.path.join(DATA_DIR, "ny_leadfield.npz")
-NY_LF_HOME = os.path.expanduser("~/mne_data/nyhead/ny_leadfield.npz")
+NY_LF_HOME = os.path.join(NY_DIR, "ny_leadfield.npz")
 NY_URL = "https://www.parralab.org/nyhead/sa_nyhead.mat"
 
 

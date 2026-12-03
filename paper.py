@@ -5,7 +5,7 @@ Run from this directory:
 
 Runs all drivers in dependency order, writing CSVs to results/ and figures to results/figs (+ results/bem,
 results/real). The sphere headline and the New York head step run offline; the BEM and real-data steps
-download the open fsaverage (~0.4 GB) and MNE sample (~1.6 GB) datasets via MNE to ~/mne_data on first use.
+download the open fsaverage (~0.4 GB) and MNE sample (~1.6 GB) datasets via MNE to ~/data/mne on first use.
 Copy the figures the manuscript uses from results/figs into the manuscript figures dir before rebuilding.
 """
 import subprocess
